@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive motion-planning workbench for a two-joint robot arm. Compare direct interpolation and collision-aware A* planning.">
+  <meta name="theme-color" content="#131719">
+  <title>ReachLab | Robot motion planning</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="planner.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell site-bar">
+      <a class="brand" href="./" aria-label="ReachLab home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        ReachLab<span class="brand-period">.</span>
+      </a>
+      <a class="method-link" href="#method">How it works <span aria-hidden="true">↘</span></a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <div>
+        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> 2-axis simulator</p>
+        <h1>Robot motion planning</h1>
+        <p class="lede">Set a target and compare two ways to move a robot arm around an obstacle.</p>
+      </div>
+      <div class="scenario-control">
+        <span class="field-title" id="scenario-label">Scenario</span>
+        <div class="segmented" role="group" aria-labelledby="scenario-label">
+          <button type="button" data-scenario="detour" aria-pressed="true">Obstacle detour</button>
+          <button type="button" data-scenario="open" aria-pressed="false">Clear path</button>
+          <button type="button" data-scenario="outside" aria-pressed="false">Out of reach</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard">
+      <section class="card workspace" aria-labelledby="workspace-title">
+        <div class="card-head">
+          <div>
+            <h2 id="workspace-title">Workspace</h2>
+            <p>Click the plot or enter coordinates to move the target.</p>
+          </div>
+          <span class="unit">X/Y <span aria-hidden="true">·</span> m</span>
+        </div>
+        <div class="workspace-plot">
+          <div class="canvas-legend" aria-hidden="true">
+            <span><i class="legend-line"></i> Arm</span>
+            <span><i class="legend-line route"></i> Route</span>
+            <span><i class="legend-obstacle"></i> Obstacle</span>
+            <span id="rejected-legend" hidden><i class="legend-line rejected"></i> Rejected</span>
+          </div>
+          <canvas id="workspace" role="img" aria-label="Cartesian workspace with a robot arm, a circular obstacle, and a planned end-effector route"></canvas>
+        </div>
+        <div class="playback">
+          <button id="play" class="primary" type="button">
+            <span id="play-icon" aria-hidden="true">▶</span><span id="play-label">Replay path</span>
+          </button>
+          <div class="scrubber">
+            <label class="sr-only" for="scrub">Trajectory progress</label>
+            <input id="scrub" type="range" min="0" max="1000" value="0" step="1">
+            <output id="progress" for="scrub" aria-live="off">0%</output>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Simulation controls and results">
+        <section class="card controls" aria-labelledby="controls-title">
+          <div class="card-head">
+            <div>
+              <h2 id="controls-title">Planner</h2>
+              <p>Compare both planners on the same target.</p>
+            </div>
+          </div>
+          <div class="control-body">
+            <span class="field-title" id="planner-label">Algorithm</span>
+            <div class="segmented planner-choices" role="group" aria-labelledby="planner-label">
+              <button type="button" data-method="direct" aria-pressed="false">Direct</button>
+              <button type="button" data-method="astar" aria-pressed="true">A* search</button>
+            </div>
+            <form id="target-form" novalidate>
+              <div class="coordinate">
+                <label for="target-x">Target X <span>m</span></label>
+                <input id="target-x" name="x" type="number" step="any" min="-100" max="100" required inputmode="decimal">
+              </div>
+              <div class="coordinate">
+                <label for="target-y">Target Y <span>m</span></label>
+                <input id="target-y" name="y" type="number" step="any" min="-100" max="100" required inputmode="decimal">
+              </div>
+              <button class="apply" type="submit">Set target</button>
+              <p id="coordinate-error" class="form-error" hidden></p>
+            </form>
+            <div class="result" id="result" data-state="success" role="status" aria-atomic="true">
+              <span class="result-icon" id="result-icon" aria-hidden="true">✓</span>
+              <div>
+                <strong id="result-title">Path found</strong>
+                <p id="result-detail"></p>
+              </div>
+            </div>
+            <dl class="metrics" aria-label="Planned path metrics">
+              <div><dt>Tip path length</dt><dd id="length">—</dd></div>
+              <div><dt>Clearance lower bound</dt><dd id="clearance">—</dd></div>
+              <div><dt>Endpoint error</dt><dd id="error">—</dd></div>
+              <div><dt>Expanded nodes</dt><dd id="nodes">—</dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="card joint-panel" aria-labelledby="joint-title">
+          <div class="card-head">
+            <div>
+              <h2 id="joint-title">Joint space</h2>
+              <p>Each point represents a pair of joint angles.</p>
+            </div>
+            <span class="unit">θ₁/θ₂ <span aria-hidden="true">·</span> °</span>
+          </div>
+          <div class="joint-plot">
+            <canvas id="joint-space" role="img" aria-label="Joint-angle map showing collision states, expanded search nodes, and the route"></canvas>
+          </div>
+          <div class="joint-key" aria-hidden="true">
+            <span><i class="key-collision"></i> Collision</span>
+            <span><i class="key-search"></i> Expanded</span>
+            <span><i class="key-path"></i> Path</span>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <section class="methodology" id="method" aria-labelledby="method-title">
+      <h2 id="method-title">How it works</h2>
+      <div class="method-grid">
+        <article>
+          <h3>Find the joint angles</h3>
+          <p>Analytic inverse kinematics considers both elbow orientations. Joint limits and obstacle clearance determine which poses can reach the target.</p>
+        </article>
+        <article>
+          <h3>Plan a route</h3>
+          <p>Direct planning tries a straight move in joint space. A* can detour through an eight-neighbor grid with a 5° step. Both use the same start and target.</p>
+        </article>
+        <article>
+          <h3>Check both links</h3>
+          <p>Each move uses angle increments of 0.75° or less. A bound on link motion between samples gives the minimum clearance shown above.</p>
+        </article>
+      </div>
+      <p class="scope">Simulation model: rigid planar links, fixed base, one circular obstacle. Playback illustrates path geometry at a normalized speed.</p>
+    </section>
+  </main>
+</body>
+</html>
